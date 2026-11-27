@@ -1,0 +1,199 @@
+/* Employee Profile Styles */
+.emp-prof-root {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.emp-prof-loading {
+  padding: 48px;
+  text-align: center;
+  color: #64748B;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+}
+
+.emp-prof-grid {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.emp-prof-card,
+.emp-sessions-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+}
+
+.emp-prof-card {
+  padding: 24px;
+}
+
+.emp-prof-card-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.emp-avatar-large {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #EFF6FF;
+  color: #2563EB;
+  border: 2px solid #DBEAFE;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.emp-prof-header-text {
+  margin-bottom: 12px;
+}
+
+.emp-prof-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0 0 4px 0;
+}
+
+.emp-prof-role {
+  font-size: 0.85rem;
+  color: #64748B;
+}
+
+.emp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #166534;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.emp-prof-details {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.emp-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.emp-detail-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748B;
+}
+
+.emp-detail-value {
+  color: #0F172A;
+  font-weight: 600;
+}
+
+.emp-code {
+  font-family: monospace;
+  background: #F1F5F9;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.text-success {
+  color: #16A34A;
+}
+
+.text-primary {
+  color: #2563EB;
+}
+
+/* Sessions Card */
+.emp-sessions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.emp-sessions-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.emp-sessions-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0;
+}
+
+.emp-sessions-subtitle {
+  font-size: 0.8rem;
+  color: #64748B;
+}
+
+.emp-sessions-table-wrap {
+  overflow-x: auto;
+}
+
+.emp-sessions-empty {
+  padding: 36px;
+  text-align: center;
+  color: #64748B;
+  font-size: 0.85rem;
+}
+
+.emp-code-cell {
+  font-family: monospace;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.emp-sess-status {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.725rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.emp-sess-status.active {
+  background: #F0FDF4;
+  color: #15803D;
+  border: 1px solid #BBF7D0;
+}
+
+.emp-sess-status.closed {
+  background: #F1F5F9;
+  color: #64748B;
+  border: 1px solid #E2E8F0;
+}
+
+@media (max-width: 900px) {
+  .emp-prof-grid {
+    grid-template-columns: 1fr;
+  }
+}

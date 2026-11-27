@@ -1,0 +1,296 @@
+/* ── Threat Simulation (Light Enterprise Theme) ─────────────────── */
+.sim-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sim-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ── Status & Control Console Card ────────────────────────────── */
+.sim-control-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.sim-status-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.sim-metric-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sim-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.sim-stage-num {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.sim-stage-num strong {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sim-total-steps {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.sim-subtext {
+  font-size: 0.775rem;
+  color: var(--text-secondary);
+}
+
+.sim-target-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sim-target-user strong {
+  font-size: 1.25rem;
+  color: var(--primary);
+}
+
+.sim-target-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sim-risk-display {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-risk-number {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.sim-risk-denom {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.sim-risk-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  border: 1px solid;
+}
+
+/* ── 6-Stage Stepper ─────────────────────────────────────────── */
+.sim-stepper {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--space-2);
+  position: relative;
+  margin: var(--space-2) 0;
+}
+
+.stepper-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  position: relative;
+}
+
+.stepper-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--border);
+  z-index: 1;
+}
+
+.stepper-step.completed:not(:last-child)::after {
+  background: var(--primary);
+}
+
+.stepper-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--border);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  z-index: 2;
+  transition: all var(--transition-fast);
+}
+
+.stepper-step.completed .stepper-circle {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.stepper-step.current .stepper-circle {
+  background: #ffffff;
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.stepper-title {
+  font-size: 0.725rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.stepper-step.current .stepper-title {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.stepper-step.completed .stepper-title {
+  color: var(--text-primary);
+}
+
+/* ── Controls Toolbar ────────────────────────────────────────── */
+.sim-buttons-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.sim-left-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.sim-right-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ── 3-Card Explanation Grid (Requirement 19) ────────────────── */
+.sim-explanation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+
+.sim-explain-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.explain-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.explain-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.explain-card-header h3 {
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.explain-card-body {
+  font-size: 0.825rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.sim-empty-card {
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.sim-empty-text h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.sim-empty-text p {
+  font-size: 0.825rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .sim-explanation-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sim-stepper {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: var(--space-4);
+  }
+
+  .stepper-step:not(:last-child)::after {
+    display: none;
+  }
+}

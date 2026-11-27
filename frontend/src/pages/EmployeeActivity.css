@@ -1,0 +1,151 @@
+/* Employee Activity Styles */
+.emp-act-root {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.emp-id-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #334155;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.775rem;
+}
+
+.emp-act-toolbar {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px 20px;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+}
+
+.emp-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.emp-filter-lbl {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.emp-filter-btn {
+  background: none;
+  border: 1px solid #E2E8F0;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 0.775rem;
+  font-weight: 500;
+  color: #64748B;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.emp-filter-btn:hover {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+.emp-filter-btn.active {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+/* Event badges */
+.emp-badge-event {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.725rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.emp-badge-event.green {
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+}
+
+.emp-badge-event.gray {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+.emp-badge-event.blue {
+  background: #EFF6FF;
+  color: #1E40AF;
+  border: 1px solid #BFDBFE;
+}
+
+.emp-badge-event.indigo {
+  background: #EEF2FF;
+  color: #3730A3;
+  border: 1px solid #C7D2FE;
+}
+
+.emp-badge-event.slate {
+  background: #F8FAFC;
+  color: #334155;
+  border: 1px solid #E2E8F0;
+}
+
+.emp-time-cell {
+  width: 180px;
+}
+
+.emp-time-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #64748B;
+}
+
+.text-muted {
+  color: #94A3B8;
+}
+
+.emp-resource-desc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emp-act-title {
+  color: #0F172A;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.emp-act-resource-tag {
+  background: #F1F5F9;
+  color: #475569;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-family: monospace;
+}
+
+.emp-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: #16A34A;
+  font-weight: 500;
+}
