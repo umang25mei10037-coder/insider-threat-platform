@@ -21,11 +21,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Sentinel UBA",
-    telemetry={
-        "tracing": False,
-        "metrics": False,
-        "logs": False
-    }
+    lifespan=lifespan
 )
 
 # CORS configuration – allow all origins for team demo
