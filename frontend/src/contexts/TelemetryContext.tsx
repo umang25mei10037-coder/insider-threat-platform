@@ -99,7 +99,9 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Connect WebSocket
   const connectWebSocket = useCallback(() => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/telemetry`;
+
+const wsUrl = import.meta.env.VITE_WS_URL ||
+  `${protocol}//${window.location.host}/ws/telemetry`;
 
     try {
       const ws = new WebSocket(wsUrl);
