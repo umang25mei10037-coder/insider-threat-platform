@@ -20,10 +20,12 @@ async def lifespan(app: FastAPI):
     yield  # app runs here
 
 app = FastAPI(
-    title="Sentinel UBA Backend",
-    version="2.0.0",
-    description="AI-Driven Insider Threat Detection, Real-Time Telemetry & User Behavior Analytics API",
-    lifespan=lifespan,
+    title="Sentinel UBA",
+    telemetry={
+        "tracing": False,
+        "metrics": False,
+        "logs": False
+    }
 )
 
 # CORS configuration – allow all origins for team demo
