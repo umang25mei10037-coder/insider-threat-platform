@@ -193,7 +193,7 @@ export default function AboutPage() {
         <div className="card-header">
           <div>
             <h2 className="card-title">Research &amp; Engineering Team</h2>
-            <p className="card-subtitle">Sentinel UBA Security Engineering Contributors</p>
+            <p className="card-subtitle">VIT Bhopal University • Cybersecurity Engineering Project Exhibition</p>
           </div>
         </div>
 
