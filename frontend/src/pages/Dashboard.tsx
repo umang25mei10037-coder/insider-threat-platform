@@ -1,16 +1,40 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Users, ShieldAlert, ExternalLink,
-  Activity, Clock, Eye, RotateCcw, Search
+  Users,
+  ShieldAlert,
+  ExternalLink,
+  Activity,
+  Clock,
+  Eye,
+  RotateCcw,
+  Search,
+  Brain,
+  AlertTriangle,
 } from 'lucide-react';
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, ReferenceDot
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  ReferenceDot,
 } from 'recharts';
 import api from '../api/client';
 import KpiCard from '../components/KpiCard';
+import { PageTransition, MotionCard, LoadingSkeleton, ErrorState } from '../components/ui/EnterpriseUI';
 import { useTelemetry } from '../contexts/TelemetryContext';
+import {
+  getDisplayName,
+  resolveUsernameFromId,
+  getSeverityFromScore,
+  type DirectoryUser,
+} from '../utils/userDirectory';
 import './Dashboard.css';
 
 interface DashSummary {
@@ -36,11 +60,10 @@ interface TopRiskUser {
   department: string;
   risk_score: number;
   severity: string;
-  trend: 'up' | 'down' | 'same';
   last_activity: string;
 }
 
-const RISK_TREND_DATA = [
+const BASELINE_TREND_DATA = [
   { day: 'Mon', score: 14, note: 'Normal operations' },
   { day: 'Tue', score: 22, note: 'Quarterly review access' },
   { day: 'Wed', score: 19, note: 'Standard traffic' },
@@ -61,291 +84,361 @@ export default function DashboardPage() {
   const { wsConnected, liveEvents } = useTelemetry();
 
   const [data, setData] = useState<DashSummary | null>(null);
+  const [users, setUsers] = useState<DirectoryUser[]>([]);
+  const [allAlerts, setAllAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Active sessions and events volume
-  const [activeSessions, setActiveSessions] = useState(1);
-  const [eventsToday, setEventsToday] = useState(24);
+  const [activeSessions, setActiveSessions] = useState<number>(0);
+  const [eventsToday, setEventsToday] = useState<number>(0);
   const [selectedTierFilter, setSelectedTierFilter] = useState<string | null>(null);
 
-  // Threat Pulse State
-  const [threatPulseRisk, setThreatPulseRisk] = useState(92);
-  const [threatPulseSeverity, setThreatPulseSeverity] = useState('CRITICAL');
-
-  // Top Risk Users list
-  const [topUsers, setTopUsers] = useState<TopRiskUser[]>([
-    { rank: 1, username: 'U102', name: 'John Doe', department: 'Data & Analytics', risk_score: 92, severity: 'CRITICAL', trend: 'up', last_activity: '02:41:12' },
-    { rank: 2, username: 'U103', name: 'Sarah Jenkins', department: 'Finance', risk_score: 76, severity: 'HIGH', trend: 'up', last_activity: '02:38:05' },
-    { rank: 3, username: 'U105', name: 'David Kim', department: 'DevOps & Cloud', risk_score: 54, severity: 'MEDIUM', trend: 'same', last_activity: '01:15:30' },
-    { rank: 4, username: 'U104', name: 'Marcus Brody', department: 'Human Resources', risk_score: 42, severity: 'MEDIUM', trend: 'down', last_activity: 'Yesterday' },
-    { rank: 5, username: 'U101', name: 'Alice Vance', department: 'Engineering', risk_score: 28, severity: 'LOW', trend: 'down', last_activity: 'Yesterday' },
-  ]);
-
-  // Initial fetch
-  useEffect(() => {
-    api.get('/dashboard/summary')
-      .then((r) => setData(r.data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-
-    api.get('/telemetry/stats')
-      .then((r) => {
-        setActiveSessions(r.data.active_sessions || 1);
-        setEventsToday(r.data.events_today || 24);
-      })
-      .catch(() => {});
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [sumRes, statsRes, usersRes, alertsRes] = await Promise.all([
+        api.get('/dashboard/summary'),
+        api.get('/telemetry/stats').catch(() => ({ data: { active_sessions: 0, events_today: 0 } })),
+        api.get('/users/').catch(() => ({ data: [] })),
+        api.get('/alerts/').catch(() => ({ data: [] })),
+      ]);
+      setData(sumRes.data);
+      setActiveSessions(statsRes.data?.active_sessions ?? 0);
+      setEventsToday(statsRes.data?.events_today ?? 0);
+      if (Array.isArray(usersRes.data)) setUsers(usersRes.data);
+      if (Array.isArray(alertsRes.data)) setAllAlerts(alertsRes.data);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Unable to connect to Sentinel SOC backend.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // Update threat pulse and top users when new live telemetry arrives
   useEffect(() => {
-    if (liveEvents.length > 0) {
-      const latest = liveEvents[0];
-      if (latest.risk_score && latest.risk_score > 50) {
-        if (latest.risk_score > threatPulseRisk) {
-          setThreatPulseRisk(latest.risk_score);
-          setThreatPulseSeverity(latest.severity || (latest.risk_score >= 80 ? 'CRITICAL' : 'HIGH'));
-        }
-        setTopUsers((prev: TopRiskUser[]) =>
-          prev.map((u: TopRiskUser) =>
-            u.username === latest.user_id
-              ? { ...u, risk_score: latest.risk_score, severity: latest.severity || (latest.risk_score >= 80 ? 'CRITICAL' : 'HIGH'), trend: 'up' as const, last_activity: 'Just now' }
-              : u
-          ).sort((a: TopRiskUser, b: TopRiskUser) => b.risk_score - a.risk_score)
-        );
-      }
-    }
-  }, [liveEvents, threatPulseRisk]);
+    loadDashboard();
+  }, [loadDashboard]);
 
-  const totalUsers = data?.total_users || 11;
-  const criticalCount = 3;
-  const highRiskCount = 2;
-  const mediumCount = 2;
-  const lowCount = 4;
+  // Build ranked employee risk list from real users + alerts + live WebSocket events
+  const computedUsers = useMemo<TopRiskUser[]>(() => {
+    const staff = users.filter((u) => !u.is_admin && u.username !== 'soc_analyst');
+    const sourceList: DirectoryUser[] =
+      staff.length > 0
+        ? staff
+        : [
+            { id: 4, username: 'U102', email: 'u102@example.com', is_active: true, is_admin: false, department: 'Data & Analytics', role: 'Senior Analyst' },
+            { id: 5, username: 'U103', email: 'u103@example.com', is_active: true, is_admin: false, department: 'Finance', role: 'Financial Controller' },
+            { id: 7, username: 'U105', email: 'u105@example.com', is_active: true, is_admin: false, department: 'DevOps & Cloud', role: 'Infrastructure Engineer' },
+            { id: 6, username: 'U104', email: 'u104@example.com', is_active: true, is_admin: false, department: 'Human Resources', role: 'HR Specialist' },
+            { id: 3, username: 'U101', email: 'u101@example.com', is_active: true, is_admin: false, department: 'Engineering', role: 'Frontend Developer' },
+          ];
 
-  const pieData = [
-    { name: 'Low', value: lowCount, tier: 'LOW' },
-    { name: 'Medium', value: mediumCount, tier: 'MEDIUM' },
-    { name: 'High', value: highRiskCount, tier: 'HIGH' },
-    { name: 'Critical', value: criticalCount, tier: 'CRITICAL' },
-  ];
+    const mapped = sourceList.map((u) => {
+      const userAlerts = allAlerts.filter(
+        (a) => resolveUsernameFromId(a.user_id, users, a.description) === u.username
+      );
+      const maxAlertScore = userAlerts.reduce((acc, a) => Math.max(acc, Number(a.risk_score) || 0), 0);
+      const liveForUser = liveEvents.find((ev) => ev.user_id === u.username);
+      const liveScore = liveForUser?.risk_score ?? 0;
+
+      // Baseline fallback if no alert exists yet for seeded demo accounts
+      const fallbackScore =
+        u.username === 'U102' ? 92 : u.username === 'U103' ? 76 : u.username === 'U105' ? 54 : u.username === 'U104' ? 42 : 18;
+      const riskScore = Math.max(maxAlertScore, liveScore, userAlerts.length > 0 ? 0 : fallbackScore);
+      const severity = getSeverityFromScore(riskScore);
+
+      const latestTimestamp =
+        liveForUser?.timestamp || userAlerts[0]?.created_at || null;
+      const lastActivity = latestTimestamp
+        ? new Date(latestTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Baseline';
+
+      return {
+        rank: 0,
+        username: u.username,
+        name: getDisplayName(u.username),
+        department: u.department || 'Enterprise',
+        risk_score: Math.round(riskScore),
+        severity,
+        last_activity: lastActivity,
+      };
+    });
+
+    mapped.sort((a, b) => b.risk_score - a.risk_score);
+    return mapped.map((u, idx) => ({ ...u, rank: idx + 1 }));
+  }, [users, allAlerts, liveEvents]);
+
+  const primaryTarget = computedUsers[0] || {
+    username: 'U102',
+    name: 'John Doe',
+    risk_score: 92,
+    severity: 'CRITICAL',
+  };
+
+  const pieData = useMemo(() => {
+    const counts = { Low: 0, Medium: 0, High: 0, Critical: 0 };
+    computedUsers.forEach((u) => {
+      if (u.risk_score >= 80) counts.Critical += 1;
+      else if (u.risk_score >= 60) counts.High += 1;
+      else if (u.risk_score >= 40) counts.Medium += 1;
+      else counts.Low += 1;
+    });
+    return [
+      { name: 'Low', value: counts.Low, tier: 'LOW' },
+      { name: 'Medium', value: counts.Medium, tier: 'MEDIUM' },
+      { name: 'High', value: counts.High, tier: 'HIGH' },
+      { name: 'Critical', value: counts.Critical, tier: 'CRITICAL' },
+    ];
+  }, [computedUsers]);
 
   const filteredUsers = useMemo(() => {
-    if (!selectedTierFilter) return topUsers;
-    return topUsers.filter(u => u.severity.toUpperCase() === selectedTierFilter.toUpperCase());
-  }, [selectedTierFilter, topUsers]);
+    const base = selectedTierFilter
+      ? computedUsers.filter((u) => u.severity.toUpperCase() === selectedTierFilter.toUpperCase())
+      : computedUsers;
+    return base.slice(0, 6);
+  }, [selectedTierFilter, computedUsers]);
 
   const formatEventTime = (timestamp?: string) => {
     if (!timestamp) return 'Just now';
     try {
-      const d = new Date(timestamp);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      return new Date(timestamp).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
     } catch {
       return timestamp;
     }
   };
 
+  const totalUsers = data?.total_users ?? computedUsers.length;
+  const criticalAlerts = data?.critical_alerts ?? 0;
+  const highRiskUsersCount = data?.high_risk_users ?? computedUsers.filter((u) => u.risk_score >= 60).length;
+  const activeAlertsCount = data?.active_alerts ?? 0;
+
   if (loading) {
     return (
-      <div className="dash-skeleton-wrap">
-        <div className="skeleton skeleton-title" />
-        <div className="dash-kpi-grid">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="skeleton skeleton-card" />
-          ))}
-        </div>
+      <div className="dashboard-root">
+        <LoadingSkeleton cards={4} rows={5} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="dashboard-root">
+        <ErrorState message={error} onRetry={loadDashboard} />
       </div>
     );
   }
 
   return (
-    <div className="dashboard-root">
-      {/* ── Page Header Standard ────────────────────────────────────── */}
+    <PageTransition className="dashboard-root">
+      {/* ── Page Header ─────────────────────────────────────────────── */}
       <header className="page-header">
         <div className="page-header-text">
-          <h1>Command Center</h1>
-          <p>Monitor current security activity and investigate unusual behavior across company accounts.</p>
+          <h1>Security Operations Overview</h1>
+          <p>
+            Real-time insider threat monitoring, behavioural risk posture, and active incident triage across monitored accounts.
+          </p>
         </div>
         <div className="page-header-actions">
+          <Link to="/detection" className="btn btn-secondary">
+            <Brain size={14} />
+            <span>Behaviour Analytics</span>
+          </Link>
           <Link to="/users" className="btn btn-secondary">
             <Search size={14} />
-            <span>Search Employees</span>
+            <span>Directory</span>
           </Link>
           <Link to="/alerts?severity=CRITICAL" className="btn btn-primary">
             <ShieldAlert size={14} />
-            <span>View Critical Alerts ({criticalCount})</span>
+            <span>Critical Alerts ({criticalAlerts})</span>
           </Link>
         </div>
       </header>
 
-      {/* ── 1. KPI Cards (4 Focused Cards) ──────────────────────────── */}
+      {/* ── 1. KPI Cards ────────────────────────────────────────────── */}
       <section className="dash-kpi-grid" aria-label="Essential Security KPIs">
         <KpiCard
-          title="Total Employees"
+          title="Employees Monitored"
           value={totalUsers}
           icon={Users}
           color="blue"
-          trend="11 monitored"
-          subtitle="Monitored accounts"
+          trend={`${activeSessions} active session${activeSessions === 1 ? '' : 's'}`}
+          subtitle="Directory accounts"
         />
         <KpiCard
-          title="Active Sessions"
-          value={activeSessions}
-          icon={Clock}
-          color="cyan"
-          trend="Live online"
-          subtitle={`${eventsToday} events today`}
-        />
-        <KpiCard
-          title="Open Alerts"
-          value={data?.active_alerts || 12}
-          icon={Activity}
+          title="Active Security Alerts"
+          value={activeAlertsCount}
+          icon={AlertTriangle}
           color="amber"
-          trend="4 pending review"
-          subtitle="Requires attention"
+          trend="Pending review"
+          subtitle="Unresolved incidents"
         />
         <KpiCard
-          title="Critical Alerts"
-          value={`0${criticalCount}`}
+          title="Critical-Risk Users"
+          value={highRiskUsersCount}
           icon={ShieldAlert}
           color="red"
-          trend="Immediate action"
-          subtitle="3 require immediate investigation"
+          trend={`${criticalAlerts} critical alert${criticalAlerts === 1 ? '' : 's'}`}
+          subtitle="High / Critical tier"
+        />
+        <KpiCard
+          title="Suspicious Activities"
+          value={eventsToday + liveEvents.length}
+          icon={Activity}
+          color="cyan"
+          trend={wsConnected ? 'Live stream active' : 'Polling API'}
+          subtitle="Events recorded today"
         />
       </section>
 
-      {/* ── 2. Threat Pulse Section ─────────────────────────────────── */}
-      <section className="threat-pulse-card" aria-label="System Threat Pulse">
+      {/* ── 2. Overall Security Status & Primary Target ─────────────── */}
+      <MotionCard className="threat-pulse-card" delay={0.04}>
         <div className="threat-pulse-main">
           <div className="threat-pulse-status-badge">
             <span className="status-dot red pulse-live" />
-            <span className="threat-pulse-level">Security Status: <strong>{threatPulseSeverity} ATTENTION REQUIRED</strong></span>
+            <span className="threat-pulse-level">
+              Overall Security Status: <strong>{primaryTarget.severity} ATTENTION REQUIRED</strong>
+            </span>
           </div>
 
           <div className="threat-pulse-details">
             <div className="threat-pulse-subject-box">
               <span className="threat-pulse-lbl">Primary Investigation Target:</span>
               <div className="threat-pulse-subject-row">
-                <span className="threat-pulse-user">U102 (John Doe)</span>
-                <span className="badge badge-critical">Risk Score: {threatPulseRisk} / 100</span>
+                <span className="threat-pulse-user">
+                  {primaryTarget.username} ({primaryTarget.name})
+                </span>
+                <span className={`badge badge-${primaryTarget.severity.toLowerCase()}`}>
+                  Risk Score: {primaryTarget.risk_score} / 100
+                </span>
               </div>
             </div>
 
             <p className="threat-pulse-narrative">
-              <strong>Escalation Summary:</strong> Multi-factor insider threat pattern confirmed. Off-hours login (02:37 AM) followed by mass file access (347 files), access to <code>Project Zenith</code> blueprints, and high-volume USB external storage egress.
+              <strong>Latest Assessment:</strong> Elevated multi-factor behavioural anomalies detected by Isolation Forest &amp; Risk Fusion. Review timeline, baseline drift, and sensitive resource access in the employee investigation workspace.
             </p>
           </div>
         </div>
 
         <div className="threat-pulse-right">
           <div className="threat-pulse-action-group">
-            <Link to="/users/U102" className="btn btn-primary btn-lg">
+            <Link to={`/users/${primaryTarget.username}`} className="btn btn-primary btn-lg">
               <Eye size={16} />
-              <span>Investigate U102</span>
+              <span>Investigate {primaryTarget.username}</span>
             </Link>
             <Link to="/employee/login" className="btn btn-secondary">
               <ExternalLink size={14} />
-              <span>Open Employee Portal</span>
+              <span>Employee Portal</span>
             </Link>
           </div>
 
-          {/* Simple Clean Status Indicators */}
           <div className="threat-pulse-indicators">
             <div className="indicator-pill">
               <span className="status-dot green" />
-              <span>System: <strong>Healthy</strong></span>
+              <span>ML Engine: <strong>Online</strong></span>
             </div>
             <div className="indicator-pill">
-              <span className="status-dot green pulse-live" />
-              <span>Monitoring: <strong>Live</strong></span>
+              <span className={`status-dot ${wsConnected ? 'green pulse-live' : 'amber'}`} />
+              <span>Telemetry: <strong>{wsConnected ? 'Live WS' : 'Standby'}</strong></span>
             </div>
             <div className="indicator-pill">
               <span className="status-dot blue" />
-              <span>Telemetry: <strong>{wsConnected ? 'Receiving' : 'Connected'}</strong></span>
+              <span>Sessions: <strong>{activeSessions}</strong></span>
             </div>
           </div>
         </div>
-      </section>
+      </MotionCard>
 
-      {/* ── 3. Main Dashboard Columns ──────────────────────────────── */}
+      {/* ── 3. Main Dashboard Columns ───────────────────────────────── */}
       <div className="dash-content-grid">
-        {/* Left Column: Trajectory Chart & Top At-Risk Users */}
+        {/* Left Column: Threat Activity Timeline & High-Risk Employee List */}
         <div className="dash-col-primary">
-          {/* 7-Day Threat Trajectory */}
-          <div className="panel-card chart-panel">
+          <MotionCard className="chart-panel" delay={0.08}>
             <div className="panel-header">
               <div>
-                <h3 className="panel-title">7-Day Threat Trajectory & Anomaly Markers</h3>
-                <p className="panel-subtitle">Aggregated behavior index with telemetry escalation milestones</p>
+                <h3 className="panel-title">Threat Activity Timeline (7-Day Demonstration Baseline)</h3>
+                <p className="panel-subtitle">
+                  Aggregated behavioural risk trajectory with anomaly escalation milestones
+                </p>
               </div>
-              <div className="panel-badge-score">
-                <span>Peak Score:</span>
-                <strong className="text-danger text-mono">92/100</strong>
-              </div>
+              <span className="badge badge-info">DEMO BASELINE</span>
             </div>
 
             <div className="chart-body">
-              <ResponsiveContainer width="100%" height={210}>
-                <LineChart data={RISK_TREND_DATA} margin={{ top: 10, right: 15, left: -20, bottom: 0 }}>
+              <ResponsiveContainer width="100%" height={220}>
+                <AreaChart data={BASELINE_TREND_DATA} margin={{ top: 10, right: 16, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="dashRiskGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#2563EB" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="#2563EB" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
                   <XAxis dataKey="day" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: '#E2E8F0' }} />
                   <YAxis stroke="#94A3B8" fontSize={11} domain={[0, 100]} tickLine={false} axisLine={false} />
                   <Tooltip
                     contentStyle={{
                       background: '#FFFFFF',
-                      border: '1px solid #CBD5E1',
-                      borderRadius: 6,
+                      border: '1px solid #E2E8F0',
+                      borderRadius: 8,
                       fontSize: 12,
                       color: '#0F172A',
-                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.08)',
+                      boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)',
                     }}
                     formatter={(val: any, _: any, item: any) => [
                       `${val} / 100 — ${item.payload.note}`,
                       'Risk Score',
                     ]}
                   />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="score"
                     stroke="#2563EB"
                     strokeWidth={2.5}
-                    dot={{ fill: '#2563EB', r: 4, strokeWidth: 0 }}
+                    fill="url(#dashRiskGrad)"
+                    dot={{ fill: '#2563EB', r: 3.5, strokeWidth: 0 }}
                     activeDot={{ r: 6, fill: '#DC2626', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                   <ReferenceDot x="Sat" y={72} r={5} fill="#D97706" stroke="#FFFFFF" strokeWidth={2} />
                   <ReferenceDot x="Sun" y={92} r={6} fill="#DC2626" stroke="#FFFFFF" strokeWidth={2} />
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
 
               <div className="chart-legend-row">
                 <span className="legend-chip">
                   <span className="status-dot amber" />
-                  <span>Sat: USB Mass-Storage Attached (Risk: 72)</span>
+                  <span>Sat: USB Mass-Storage Attached (72)</span>
                 </span>
                 <span className="legend-chip">
                   <span className="status-dot red" />
-                  <span>Sun: Project Zenith Data Exfiltration (Risk: 92)</span>
+                  <span>Sun: Sensitive IP Exfiltration (92)</span>
                 </span>
               </div>
             </div>
-          </div>
+          </MotionCard>
 
-          {/* Top At-Risk Employees Table */}
-          <div className="panel-card table-panel">
+          {/* High-Risk Employee List */}
+          <MotionCard className="table-panel" delay={0.12}>
             <div className="panel-header">
               <div>
-                <h3 className="panel-title">Top At-Risk Employees</h3>
-                <p className="panel-subtitle">Employees ranked by current Isolation Forest & Risk Fusion calculation</p>
+                <h3 className="panel-title">High-Risk Employees</h3>
+                <p className="panel-subtitle">
+                  Ranked by active alerts, Isolation Forest anomaly score, and live telemetry
+                </p>
               </div>
               <Link to="/users" className="panel-link">
-                <span>View All 11 Accounts &rarr;</span>
+                <span>View All Employees &rarr;</span>
               </Link>
             </div>
 
-            <div className="data-table-container">
+            <div className="data-table-container" style={{ border: 'none', borderRadius: 0 }}>
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '60px' }}>Rank</th>
+                    <th style={{ width: '56px' }}>Rank</th>
                     <th>Employee</th>
                     <th>Department</th>
                     <th>Risk Score</th>
@@ -392,144 +485,127 @@ export default function DashboardPage() {
                       </td>
                     </tr>
                   ))}
+                  {filteredUsers.length === 0 && (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+                        No employees in the selected risk tier.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
-          </div>
+          </MotionCard>
         </div>
 
-        {/* Right Column: Live Activity Stream & Risk Distribution */}
+        {/* Right Column: Recent Security Events & Risk Distribution */}
         <div className="dash-col-secondary">
-          {/* Live Activity Stream Panel (Requirement 10) */}
-          <div className="panel-card live-activity-panel">
+          <MotionCard className="live-activity-panel" delay={0.1}>
             <div className="panel-header">
               <div className="live-header-title">
-                <span className="status-dot green pulse-live" />
-                <h3 className="panel-title">Live Activity</h3>
+                <span className={`status-dot ${wsConnected ? 'green pulse-live' : 'blue'}`} />
+                <h3 className="panel-title">Recent Security Events</h3>
               </div>
               <span className="badge badge-info">
-                {liveEvents.length > 0 ? `${liveEvents.length} live events` : 'Stream Active'}
+                {liveEvents.length > 0 ? `${liveEvents.length} live` : 'API Feed'}
               </span>
             </div>
             <p className="panel-subtitle" style={{ padding: '0 16px 10px 16px', margin: 0 }}>
-              Chronological security telemetry received over WebSocket channel
+              Live WebSocket telemetry and recent alert escalations
             </p>
 
             <div className="live-feed-list">
-              {liveEvents.length === 0 ? (
-                // Sample baseline events when fresh
-                <div className="live-events-scroll">
-                  <div className="live-feed-item critical">
-                    <span className="feed-time">10:42:30</span>
-                    <div className="feed-body">
-                      <div className="feed-top">
-                        <span className="feed-user">U102</span>
-                        <span className="badge badge-critical">Critical</span>
-                      </div>
-                      <span className="feed-action">Risk score escalated: 75 &rarr; 88 &rarr; 92</span>
-                    </div>
-                  </div>
-
-                  <div className="live-feed-item high">
-                    <span className="feed-time">10:42:26</span>
-                    <div className="feed-body">
-                      <div className="feed-top">
-                        <span className="feed-user">U102</span>
-                        <span className="badge badge-high">High Risk</span>
-                      </div>
-                      <span className="feed-action">USB storage connected (SanDisk 128GB)</span>
-                    </div>
-                  </div>
-
-                  <div className="live-feed-item high">
-                    <span className="feed-time">10:42:21</span>
-                    <div className="feed-body">
-                      <div className="feed-top">
-                        <span className="feed-user">U102</span>
-                        <span className="badge badge-high">Sensitive Access</span>
-                      </div>
-                      <span className="feed-action">Accessed restricted document: Project_Zenith</span>
-                    </div>
-                  </div>
-
-                  <div className="live-feed-item medium">
-                    <span className="feed-time">10:42:18</span>
-                    <div className="feed-body">
-                      <div className="feed-top">
-                        <span className="feed-user">U102</span>
-                        <span className="badge badge-medium">Download</span>
-                      </div>
-                      <span className="feed-action">Downloaded: Project-Zenith.pdf (128 MB)</span>
-                    </div>
-                  </div>
-
-                  <div className="live-feed-item low">
-                    <span className="feed-time">09:15:02</span>
-                    <div className="feed-body">
-                      <div className="feed-top">
-                        <span className="feed-user">U101</span>
-                        <span className="badge badge-low">Normal</span>
-                      </div>
-                      <span className="feed-action">Viewed company policies & PTO handbook</span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="live-events-scroll">
-                  {liveEvents.map((evt, idx) => (
-                    <div key={idx} className={`live-feed-item ${evt.severity?.toLowerCase() || 'medium'}`}>
+              <div className="live-events-scroll">
+                {liveEvents.length > 0 ? (
+                  liveEvents.slice(0, 8).map((evt, idx) => (
+                    <div
+                      key={idx}
+                      className={`live-feed-item ${evt.severity?.toLowerCase() || 'medium'}`}
+                    >
                       <span className="feed-time">{formatEventTime(evt.timestamp)}</span>
                       <div className="feed-body">
                         <div className="feed-top">
-                          <span className="feed-user">{evt.user_id}</span>
+                          <Link to={`/users/${evt.user_id}`} className="feed-user">
+                            {evt.user_id}
+                          </Link>
                           <span className={`badge badge-${evt.severity?.toLowerCase() || 'info'}`}>
                             {evt.severity || 'LIVE'}
                           </span>
                         </div>
                         <span className="feed-action">
-                          {evt.event_type}: {evt.resource || 'Corporate Resource'}
+                          {evt.event_type.replace(/_/g, ' ')}: {evt.resource || 'Corporate Resource'}
                         </span>
-                        {evt.source && (
-                          <span className="feed-source-pill">Source: {evt.source}</span>
-                        )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
+                  ))
+                ) : (data?.recent_alerts || []).length > 0 ? (
+                  (data?.recent_alerts || []).map((al) => {
+                    const userCode = resolveUsernameFromId(al.user_id, users, al.description);
+                    return (
+                      <div
+                        key={al.id}
+                        className={`live-feed-item ${al.severity.toLowerCase()}`}
+                      >
+                        <span className="feed-time">{formatEventTime(al.created_at)}</span>
+                        <div className="feed-body">
+                          <div className="feed-top">
+                            <Link to={`/users/${userCode}`} className="feed-user">
+                              {userCode}
+                            </Link>
+                            <span className={`badge badge-${al.severity.toLowerCase()}`}>
+                              {al.severity.toUpperCase()} · {al.risk_score}
+                            </span>
+                          </div>
+                          <span className="feed-action">
+                            {al.description || 'Behavioural anomaly detected'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="empty-state" style={{ padding: '28px 16px' }}>
+                    <Clock size={20} style={{ color: 'var(--text-muted)', marginBottom: 6 }} />
+                    <p style={{ margin: 0, fontSize: '0.8rem' }}>
+                      No recent security events recorded.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          </MotionCard>
 
           {/* Risk Distribution Donut */}
-          <div className="panel-card distribution-panel">
+          <MotionCard className="distribution-panel" delay={0.14}>
             <div className="panel-header">
               <div>
                 <h3 className="panel-title">Risk Distribution</h3>
-                <p className="panel-subtitle">Click a tier to filter accounts table</p>
+                <p className="panel-subtitle">Click a tier to filter high-risk employees</p>
               </div>
               {selectedTierFilter ? (
                 <button
+                  type="button"
                   onClick={() => setSelectedTierFilter(null)}
                   className="btn btn-secondary btn-sm"
                 >
                   <RotateCcw size={11} />
-                  <span>Reset Filter</span>
+                  <span>Reset</span>
                 </button>
               ) : (
-                <span className="badge badge-neutral">{totalUsers} Accounts</span>
+                <span className="badge badge-neutral">{computedUsers.length} Staff</span>
               )}
             </div>
 
             <div className="donut-content">
               <div className="donut-chart-wrap">
-                <ResponsiveContainer width="100%" height={160}>
+                <ResponsiveContainer width="100%" height={165}>
                   <PieChart>
                     <Pie
                       data={pieData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={45}
-                      outerRadius={68}
+                      innerRadius={46}
+                      outerRadius={70}
                       paddingAngle={3}
                       dataKey="value"
                       stroke="#FFFFFF"
@@ -548,8 +624,8 @@ export default function DashboardPage() {
                     <Tooltip
                       contentStyle={{
                         background: '#FFFFFF',
-                        border: '1px solid #CBD5E1',
-                        borderRadius: 6,
+                        border: '1px solid #E2E8F0',
+                        borderRadius: 8,
                         fontSize: 12,
                       }}
                       formatter={(val: any, name: any) => [`${val} Accounts`, `${name} Tier`]}
@@ -558,7 +634,10 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
 
                 <div className="donut-center-stat">
-                  <span className="donut-val text-mono">{criticalCount + highRiskCount}</span>
+                  <span className="donut-val text-mono">
+                    {(pieData.find((d) => d.name === 'Critical')?.value || 0) +
+                      (pieData.find((d) => d.name === 'High')?.value || 0)}
+                  </span>
                   <span className="donut-lbl">Elevated</span>
                 </div>
               </div>
@@ -577,9 +656,9 @@ export default function DashboardPage() {
                 ))}
               </div>
             </div>
-          </div>
+          </MotionCard>
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }

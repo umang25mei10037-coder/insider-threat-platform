@@ -5,6 +5,7 @@ import {
   Folder, Search, BookOpen, Briefcase, Activity
 } from 'lucide-react';
 import api from '../api/client';
+import { PageTransition } from '../components/ui/EnterpriseUI';
 import './EmployeePortal.css';
 
 interface DocItem {
@@ -218,7 +219,7 @@ export default function EmployeePortalPage() {
   const employeeName = EMPLOYEE_NAMES[currentUser] || currentUser;
 
   return (
-    <div className="ep">
+    <PageTransition className="ep">
       {/* ── Portal Header ──────────────────────────────────────── */}
       <header className="ep-header">
         <div className="ep-header__left">
@@ -522,6 +523,6 @@ export default function EmployeePortalPage() {
           ← Return to SOC Console
         </Link>
       </div>
-    </div>
+    </PageTransition>
   );
 }

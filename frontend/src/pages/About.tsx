@@ -1,5 +1,9 @@
-import { Link } from 'react-router-dom';
-import { Shield, Brain, Lock, Zap, Database, Code, CheckCircle2 } from 'lucide-react';
+import { Shield, Brain, Lock, Zap, Database, Code, CheckCircle2, Server, Radio, RefreshCw, Palette, Check } from 'lucide-react';
+import { useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { useTelemetry } from '../contexts/TelemetryContext';
+import { useThemeTemplate, COLOR_TEMPLATES } from '../contexts/ThemeContext';
+import { PageTransition, MotionCard } from '../components/ui/EnterpriseUI';
 import './About.css';
 
 const TEAM = [
@@ -19,19 +23,26 @@ const TECH = [
 ];
 
 export default function AboutPage() {
-  return (
-    <div className="about-root">
-      {/* ── Breadcrumb & Page Header ────────────────────────────────── */}
-      <div className="breadcrumb">
-        <Link to="/dashboard">Sentinel</Link>
-        <span className="breadcrumb-separator">/</span>
-        <span className="breadcrumb-current">System Architecture</span>
-      </div>
+  const { username, userType } = useAuth();
+  const { systemHealth, wsConnected, refreshHealth } = useTelemetry();
+  const { template, setTemplate } = useThemeTemplate();
+  const [refreshing, setRefreshing] = useState(false);
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refreshHealth();
+    setTimeout(() => setRefreshing(false), 400);
+  };
+
+  return (
+    <PageTransition className="about-root">
+      {/* ── Page Header ─────────────────────────────────────────────── */}
       <header className="page-header">
         <div className="page-header-text">
-          <h1>System Architecture & Project Specifications</h1>
-          <p>Sentinel UBA v2.0 • AI-Driven Insider Threat Detection & User Behavior Analytics Platform.</p>
+          <h1>Settings &amp; System Architecture</h1>
+          <p>
+            Sentinel UBA v2.0 platform configuration, live service diagnostics, and detection architecture.
+          </p>
         </div>
         <div className="about-version-badge">
           <Shield size={14} className="text-primary" />
@@ -39,21 +50,101 @@ export default function AboutPage() {
         </div>
       </header>
 
-      {/* ── Architecture Hero Card ──────────────────────────────────── */}
-      <div className="card about-hero-card">
-        <div className="about-hero-content">
-          <h2>Continuous Enterprise Insider Threat Intelligence</h2>
-          <p>
-            Sentinel UBA provides automated, real-time insider threat detection across enterprise environments.
-            By correlating individual user behavioral baselines with multi-dimensional Isolation Forest machine learning
-            and a contextual Risk Fusion Engine, Sentinel isolates unauthorized data access, abnormal temporal activity,
-            and external hardware usage before data loss occurs.
-          </p>
+      {/* ── Appearance & Colour Templates ───────────────────────────── */}
+      <MotionCard delay={0.02}>
+        <div className="card-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Palette size={17} className="text-primary" />
+            <h2 className="card-title">Appearance &amp; Colour Templates</h2>
+          </div>
+          <p className="card-subtitle">Choose an enterprise colour palette for the Sentinel UBA workspace</p>
         </div>
-      </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, padding: 20 }}>
+          {COLOR_TEMPLATES.map((t) => {
+            const active = template === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTemplate(t.id)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  padding: 14,
+                  borderRadius: 10,
+                  border: active ? `2px solid ${t.primary}` : '1px solid var(--border-color)',
+                  background: active ? 'var(--primary-subtle)' : 'var(--bg-surface)',
+                  textAlign: 'left',
+                  boxShadow: active ? 'var(--shadow-sm)' : 'none',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <div style={{ display: 'flex', gap: 5 }}>
+                    <span style={{ width: 18, height: 18, borderRadius: 4, background: t.sidebar }} />
+                    <span style={{ width: 18, height: 18, borderRadius: 4, background: t.primary }} />
+                    <span style={{ width: 18, height: 18, borderRadius: 4, background: t.secondary }} />
+                  </div>
+                  {active && <Check size={15} style={{ color: t.primary }} />}
+                </div>
+                <div>
+                  <strong style={{ display: 'block', fontSize: '0.88rem', color: 'var(--text-primary)' }}>{t.name}</strong>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t.description}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </MotionCard>
+
+      {/* ── Live Platform Settings & Status ─────────────────────────── */}
+      <MotionCard delay={0.04}>
+        <div className="card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h2 className="card-title">Platform Configuration &amp; Diagnostics</h2>
+            <p className="card-subtitle">Active session, RBAC role, and backend telemetry health</p>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleRefresh} disabled={refreshing}>
+            <RefreshCw size={13} className={refreshing ? 'spin' : ''} />
+            <span>{refreshing ? 'Checking...' : 'Check Health'}</span>
+          </button>
+        </div>
+
+        <div className="about-tech-grid" style={{ padding: 20 }}>
+          <div className="about-tech-card">
+            <div className="about-tech-icon">
+              <Lock size={18} className="text-primary" />
+            </div>
+            <div className="about-tech-text">
+              <strong>Active Operator</strong>
+              <span>{username || 'admin'} · {userType || 'ROLE_ADMIN'}</span>
+            </div>
+          </div>
+
+          <div className="about-tech-card">
+            <div className="about-tech-icon">
+              <Server size={18} className="text-primary" />
+            </div>
+            <div className="about-tech-text">
+              <strong>API Backend ({systemHealth.apiStatus})</strong>
+              <span>Latency: {systemHealth.apiLatencyMs}ms · /api/v1</span>
+            </div>
+          </div>
+
+          <div className="about-tech-card">
+            <div className="about-tech-icon">
+              <Radio size={18} className={wsConnected ? 'text-success' : 'text-warning'} />
+            </div>
+            <div className="about-tech-text">
+              <strong>WebSocket Telemetry</strong>
+              <span>{wsConnected ? 'Connected' : 'Reconnecting'} · {systemHealth.activeWsClients} active client(s)</span>
+            </div>
+          </div>
+        </div>
+      </MotionCard>
 
       {/* ── Core Detection Pipeline ─────────────────────────────────── */}
-      <div className="card">
+      <MotionCard delay={0.08}>
         <div className="card-header">
           <h2 className="card-title">Core Operational Methodology</h2>
           <p className="card-subtitle">4-stage threat progression pipeline from telemetry to SOC triage.</p>
@@ -73,10 +164,10 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
-      </div>
+      </MotionCard>
 
       {/* ── Technology Stack ────────────────────────────────────────── */}
-      <div className="card">
+      <MotionCard delay={0.12}>
         <div className="card-header">
           <h2 className="card-title">Technology Infrastructure</h2>
           <p className="card-subtitle">Core frameworks powering the Sentinel UBA platform.</p>
@@ -95,14 +186,14 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
-      </div>
+      </MotionCard>
 
       {/* ── Project Team ────────────────────────────────────────────── */}
-      <div className="card">
+      <MotionCard delay={0.16}>
         <div className="card-header">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
             <div>
-              <h2 className="card-title">Research & Engineering Team</h2>
+              <h2 className="card-title">Research &amp; Engineering Team</h2>
               <p className="card-subtitle">VIT Bhopal University • Cybersecurity Engineering Capstone Project</p>
             </div>
             <span className="badge badge-info" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -121,11 +212,11 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
-      </div>
+      </MotionCard>
 
       <footer className="about-footer">
-        <p>© 2026 Sentinel UBA Platform • Final Project Demonstration • VIT Bhopal University</p>
+        <p>&copy; 2026 Sentinel UBA Platform • Enterprise Security Operations</p>
       </footer>
-    </div>
+    </PageTransition>
   );
 }

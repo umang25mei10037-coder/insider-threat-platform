@@ -1,20 +1,21 @@
 /* ── Clean Enterprise Light KPI Card ────────────────────────────── */
 .kpi-card {
-  background: #FFFFFF;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFE 100%);
   border: 1px solid var(--border-color);
+  border-top: 3.5px solid var(--primary);
   border-radius: var(--radius-md);
-  padding: 16px 18px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
 }
 
 .kpi-card:hover {
-  border-color: #CBD5E1;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  transform: translateY(-1px);
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .kpi-card__top {

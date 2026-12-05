@@ -1,12 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, AlertTriangle, Activity, Printer, Eye, CheckCircle2 } from 'lucide-react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell,
+  Users,
+  AlertTriangle,
+  Activity,
+  Printer,
+  Eye,
+  CheckCircle2,
+  ShieldAlert,
+  User,
+  Clock,
+} from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
 } from 'recharts';
 import api from '../api/client';
 import KpiCard from '../components/KpiCard';
+import { PageTransition, MotionCard, LoadingSkeleton, ErrorState, RiskBadge } from '../components/ui/EnterpriseUI';
+import { getDisplayName, getSeverityFromScore, getRiskColor, type DirectoryUser } from '../utils/userDirectory';
 import './Reports.css';
 
 interface ReportData {
@@ -24,67 +46,92 @@ const PIE_COLORS = ['#16A34A', '#D97706', '#EA580C', '#DC2626'];
 
 export default function ReportsPage() {
   const [data, setData] = useState<ReportData | null>(null);
+  const [users, setUsers] = useState<DirectoryUser[]>([]);
+  const [selectedUser, setSelectedUser] = useState<string>('U102');
+  const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get('/reports/summary')
-      .then((r) => setData(r.data))
-      .catch(() => {})
+    Promise.all([
+      api.get('/reports/summary'),
+      api.get('/users/').catch(() => ({ data: [] })),
+    ])
+      .then(([repRes, usersRes]) => {
+        setData(repRes.data);
+        if (Array.isArray(usersRes.data)) {
+          const staff = usersRes.data.filter((u: DirectoryUser) => !u.is_admin && u.username !== 'soc_analyst');
+          setUsers(staff);
+          if (staff.length > 0 && !staff.some((u: DirectoryUser) => u.username === 'U102')) {
+            setSelectedUser(staff[0].username);
+          }
+        }
+      })
+      .catch((err) => setError(err.response?.data?.detail || 'Unable to load risk assessment data.'))
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (!selectedUser) return;
+    api
+      .get(`/users/${selectedUser}/profile`)
+      .then((res) => setUserProfile(res.data))
+      .catch(() => setUserProfile(null));
+  }, [selectedUser]);
+
+  const historicalRiskChanges = useMemo(() => {
+    const acts: any[] = userProfile?.recent_activity || [];
+    if (acts.length === 0) {
+      return [
+        { time: 'Baseline', score: userProfile?.risk?.current_score ?? 15 },
+      ];
+    }
+    return acts
+      .slice(0, 8)
+      .reverse()
+      .map((a, idx) => ({
+        time: a.timestamp
+          ? new Date(a.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : `T${idx + 1}`,
+        score: Math.round(a.risk_score || 0),
+      }));
+  }, [userProfile]);
+
   if (loading) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="skeleton" style={{ height: 60, borderRadius: 8 }} />
-        <div className="kpi-grid">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="skeleton" style={{ height: 100 }} />
-          ))}
-        </div>
-        <div className="skeleton" style={{ height: 280 }} />
-      </div>
-    );
+    return <LoadingSkeleton cards={4} rows={4} />;
   }
 
-  if (!data) {
-    return (
-      <div className="card" style={{ padding: 40, textAlign: 'center' }}>
-        <p className="text-muted">Unable to load security reports data at this time.</p>
-      </div>
-    );
+  if (error || !data) {
+    return <ErrorState message={error || 'Unable to load risk assessment data.'} />;
   }
 
   const pieData = [
-    { name: 'Low (0-29)', value: data.risk_distribution.low || 3 },
-    { name: 'Medium (30-59)', value: data.risk_distribution.medium || 1 },
-    { name: 'High (60-79)', value: data.risk_distribution.high || 0 },
-    { name: 'Critical (80-100)', value: data.risk_distribution.critical || 1 },
+    { name: 'Low (0-39)', value: data.risk_distribution?.low ?? 0 },
+    { name: 'Medium (40-59)', value: data.risk_distribution?.medium ?? 0 },
+    { name: 'High (60-79)', value: data.risk_distribution?.high ?? 0 },
+    { name: 'Critical (80-100)', value: data.risk_distribution?.critical ?? 0 },
   ];
 
-  const severityData = Object.entries(data.alerts_by_severity || {
-    critical: 3,
-    high: 2,
-    medium: 4,
-    low: 1,
-  }).map(([k, v]) => ({
+  const severityData = Object.entries(data.alerts_by_severity || {}).map(([k, v]) => ({
     severity: k.toUpperCase(),
     count: v,
   }));
 
-  return (
-    <div className="reports-root">
-      {/* ── Breadcrumb & Page Header ────────────────────────────────── */}
-      <div className="breadcrumb">
-        <Link to="/dashboard">Sentinel</Link>
-        <span className="breadcrumb-separator">/</span>
-        <span className="breadcrumb-current">Executive Reports</span>
-      </div>
+  const subjectRisk = Math.round(userProfile?.risk?.current_score ?? 0);
+  const subjectSeverity = userProfile?.risk?.severity || getSeverityFromScore(subjectRisk);
+  const subjectColor = getRiskColor(subjectSeverity);
+  const anomalyPct = Math.round((userProfile?.risk?.anomaly_score ?? 0) * 100);
+  const driftPct = Math.round((userProfile?.risk?.behavioral_drift ?? 0) * 100);
 
+  return (
+    <PageTransition className="reports-root">
+      {/* ── Page Header ─────────────────────────────────────────────── */}
       <header className="page-header">
         <div className="page-header-text">
-          <h1>Executive Security Posture Report</h1>
-          <p>Comprehensive telemetry audit, organizational risk distribution, and prioritized insider threats.</p>
+          <h1>Risk Assessment &amp; Investigation Posture</h1>
+          <p>
+            Multi-factor risk fusion scoring, behavioural drift contribution, historical risk changes, and organizational threat posture.
+          </p>
         </div>
         <div className="reports-header-actions">
           <button
@@ -102,72 +149,239 @@ export default function ReportsPage() {
       <div className="kpi-grid">
         <KpiCard
           title="Monitored Accounts"
-          value={data.total_users || 5}
-          subtitle="Enterprise active directory"
-          trend="100% Calibrated"
+          value={data.total_users}
+          subtitle="Enterprise directory"
+          trend="Calibrated baselines"
           icon={Users}
           color="blue"
         />
         <KpiCard
           title="Security Incidents"
-          value={data.total_alerts || 8}
+          value={data.total_alerts}
           subtitle="Total alerts raised"
-          trend="3 Require Action"
+          trend={`${data.alerts_by_severity?.critical || 0} critical`}
           icon={AlertTriangle}
           color="red"
         />
         <KpiCard
           title="Telemetry Ingested"
-          value={data.total_activities || 142}
+          value={data.total_activities}
           subtitle="Normalized activity logs"
-          trend="Continuous Live Stream"
+          trend="Audited stream"
           icon={Activity}
           color="green"
         />
         <KpiCard
-          title="Model Health"
-          value="Online"
-          subtitle="Isolation Forest v2.0"
-          trend="200 Estimators Active"
+          title="ML Risk Engine"
+          value={data.model_online ? 'Online' : 'Standby'}
+          subtitle="Isolation Forest + Fusion"
+          trend="Scoring active"
           icon={CheckCircle2}
           color="blue"
         />
       </div>
 
+      {/* ── Individual Employee Risk Investigation Panel ────────────── */}
+      <MotionCard className="risk-subject-panel" delay={0.06}>
+        <div className="card-header risk-subject-header">
+          <div>
+            <h2 className="card-title">Employee Risk Assessment Dossier</h2>
+            <p className="card-subtitle">
+              Inspect overall risk score, anomaly contribution, drift impact, and investigation status
+            </p>
+          </div>
+          <div className="risk-subject-controls">
+            <div className="uba-user-select-wrap">
+              <User size={14} className="text-muted" />
+              <select
+                aria-label="Select employee for risk assessment"
+                className="uba-select"
+                value={selectedUser}
+                onChange={(e) => setSelectedUser(e.target.value)}
+              >
+                {users.map((u) => (
+                  <option key={u.username} value={u.username}>
+                    {u.username} — {getDisplayName(u.username)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Link to={`/users/${selectedUser}`} className="btn btn-primary btn-sm">
+              <Eye size={13} />
+              <span>Open Full Investigation</span>
+            </Link>
+          </div>
+        </div>
+
+        {userProfile && (
+          <div className="risk-dossier-body">
+            {/* Left: Score & Explanation */}
+            <div className="risk-dossier-summary">
+              <div className="risk-score-hero" style={{ borderLeftColor: subjectColor }}>
+                <div>
+                  <span className="risk-hero-label">Overall Risk Score</span>
+                  <div className="risk-hero-num-row">
+                    <strong className="text-mono" style={{ color: subjectColor }}>
+                      {subjectRisk}
+                    </strong>
+                    <span>/ 100</span>
+                  </div>
+                </div>
+                <div className="risk-hero-meta">
+                  <RiskBadge severity={subjectSeverity} />
+                  <span className="risk-status-text">
+                    {subjectRisk >= 80
+                      ? 'Investigation: Critical Escalation'
+                      : subjectRisk >= 60
+                      ? 'Investigation: Active Review'
+                      : subjectRisk >= 40
+                      ? 'Investigation: Watchlist'
+                      : 'Investigation: Nominal'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="risk-emp-meta-grid">
+                <div>
+                  <span>Employee</span>
+                  <strong>{userProfile.user.username} ({getDisplayName(userProfile.user.username)})</strong>
+                </div>
+                <div>
+                  <span>Department</span>
+                  <strong>{userProfile.user.department}</strong>
+                </div>
+                <div>
+                  <span>Role</span>
+                  <strong>{userProfile.user.role}</strong>
+                </div>
+                <div>
+                  <span>Open Alerts</span>
+                  <strong>{(userProfile.alerts || []).filter((a: any) => !a.is_reviewed).length}</strong>
+                </div>
+              </div>
+
+              <div className="risk-contrib-bars">
+                <h4>Risk Contribution Breakdown</h4>
+                <div className="risk-bar-row">
+                  <div className="risk-bar-top">
+                    <span>Isolation Forest Anomaly Contribution</span>
+                    <strong className="text-mono">{anomalyPct}%</strong>
+                  </div>
+                  <div className="risk-bar-track">
+                    <div className="risk-bar-fill" style={{ width: `${Math.min(100, anomalyPct)}%`, background: '#2563EB' }} />
+                  </div>
+                </div>
+                <div className="risk-bar-row">
+                  <div className="risk-bar-top">
+                    <span>Behavioural Drift Index</span>
+                    <strong className="text-mono">{driftPct}%</strong>
+                  </div>
+                  <div className="risk-bar-track">
+                    <div className="risk-bar-fill" style={{ width: `${Math.min(100, driftPct)}%`, background: '#D97706' }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="risk-explanation-box">
+                <div className="risk-exp-head">
+                  <ShieldAlert size={15} style={{ color: subjectColor }} />
+                  <strong>Risk Explanation</strong>
+                </div>
+                {userProfile.risk_factors && userProfile.risk_factors.length > 0 ? (
+                  <ul>
+                    {userProfile.risk_factors.map((f: string, idx: number) => (
+                      <li key={idx}>{f}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>
+                    Account behaviour aligns with calibrated baseline thresholds. No high-risk indicators active.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Right: Historical Risk Changes & Suspicious Timeline */}
+            <div className="risk-dossier-charts">
+              <div className="risk-sub-card">
+                <h4>Historical Risk Score Changes</h4>
+                <ResponsiveContainer width="100%" height={190}>
+                  <LineChart data={historicalRiskChanges} margin={{ top: 10, right: 12, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
+                    <XAxis dataKey="time" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                    <Tooltip />
+                    <Line
+                      type="monotone"
+                      dataKey="score"
+                      stroke={subjectColor}
+                      strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: subjectColor }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="risk-sub-card">
+                <h4>Suspicious Activity Timeline</h4>
+                <div className="risk-mini-timeline">
+                  {(userProfile.recent_activity || []).slice(0, 5).map((act: any) => (
+                    <div key={act.id} className="risk-tl-item">
+                      <Clock size={13} className="text-muted" />
+                      <div className="risk-tl-info">
+                        <strong>{act.event_type.replace(/_/g, ' ')}</strong>
+                        <span>{act.details || 'Telemetry recorded'}</span>
+                      </div>
+                      <span className="text-mono risk-tl-score" style={{ color: getRiskColor(act.risk_score || 0) }}>
+                        {Math.round(act.risk_score || 0)}
+                      </span>
+                    </div>
+                  ))}
+                  {(!userProfile.recent_activity || userProfile.recent_activity.length === 0) && (
+                    <p className="text-muted" style={{ fontSize: '0.8rem', margin: 0 }}>
+                      No recent activity events recorded for this user.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </MotionCard>
+
       {/* ── Visual Threat Breakdown Grid ────────────────────────────── */}
       <div className="reports-charts-grid">
-        <div className="card">
+        <MotionCard delay={0.1}>
           <div className="card-header">
             <h2 className="card-title">Incidents by Severity Tier</h2>
             <p className="card-subtitle">Volume of alerts flagged across severity classifications.</p>
           </div>
-          <div style={{ height: 230, padding: '0 8px 12px' }}>
+          <div style={{ height: 230, padding: '12px 16px' }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={severityData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="severity" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                <XAxis dataKey="severity" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 6,
-                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: 8,
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="#2563EB" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </MotionCard>
 
-        <div className="card">
+        <MotionCard delay={0.14}>
           <div className="card-header">
             <h2 className="card-title">Employee Risk Distribution</h2>
             <p className="card-subtitle">Classification spread across monitored enterprise workforce.</p>
           </div>
-          <div style={{ height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ height: 185, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 8 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -175,7 +389,7 @@ export default function ReportsPage() {
                   cx="50%"
                   cy="50%"
                   innerRadius={50}
-                  outerRadius={75}
+                  outerRadius={74}
                   paddingAngle={3}
                   dataKey="value"
                 >
@@ -185,9 +399,9 @@ export default function ReportsPage() {
                 </Pie>
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 6,
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: 8,
                     fontSize: 12,
                   }}
                 />
@@ -198,18 +412,22 @@ export default function ReportsPage() {
             {pieData.map((item, idx) => (
               <div key={item.name} className="legend-item">
                 <span className="legend-dot" style={{ backgroundColor: PIE_COLORS[idx] }} />
-                <span>{item.name}: <strong>{item.value}</strong></span>
+                <span>
+                  {item.name}: <strong>{item.value}</strong>
+                </span>
               </div>
             ))}
           </div>
-        </div>
+        </MotionCard>
       </div>
 
       {/* ── Priority Risk Accounts ───────────────────────────────────── */}
-      <div className="card">
+      <MotionCard delay={0.18}>
         <div className="card-header">
           <h2 className="card-title">Prioritized High-Risk Employees</h2>
-          <p className="card-subtitle">Staff members with highest compound behavioral drift scores requiring SOC review.</p>
+          <p className="card-subtitle">
+            Staff members with highest compound risk scores requiring SOC review.
+          </p>
         </div>
 
         <div className="data-table-container" style={{ border: 'none', borderRadius: 0 }}>
@@ -224,10 +442,7 @@ export default function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {(data.top_risk_users || [
-                { user_id: 3, username: 'U102', risk_score: 92, alert_count: 5 },
-                { user_id: 4, username: 'U103', risk_score: 48, alert_count: 2 },
-              ]).map((user) => {
+              {data.top_risk_users.map((user) => {
                 const isCrit = user.risk_score >= 80;
                 return (
                   <tr key={user.user_id} className={isCrit ? 'row-highlight-danger' : ''}>
@@ -237,21 +452,10 @@ export default function ReportsPage() {
                       </strong>
                     </td>
                     <td>
-                      <span style={{ fontWeight: 600 }}>
-                        {user.username === 'U102' ? 'Elena Rostova' : user.username === 'U103' ? 'Marcus Vance' : user.username}
-                      </span>
+                      <span style={{ fontWeight: 600 }}>{getDisplayName(user.username)}</span>
                     </td>
                     <td>
-                      <strong
-                        className="text-mono"
-                        style={{
-                          color: isCrit ? 'var(--critical)' : user.risk_score >= 40 ? 'var(--warning)' : 'var(--success)',
-                          fontSize: '0.95rem',
-                        }}
-                      >
-                        {user.risk_score}
-                      </strong>
-                      <span className="text-muted" style={{ fontSize: '0.7rem' }}>/100</span>
+                      <RiskBadge severity={getSeverityFromScore(user.risk_score)} score={Math.round(user.risk_score)} />
                     </td>
                     <td>
                       <span className={`badge ${user.alert_count > 0 ? 'badge-critical' : 'badge-low'}`}>
@@ -270,7 +474,7 @@ export default function ReportsPage() {
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+      </MotionCard>
+    </PageTransition>
   );
 }

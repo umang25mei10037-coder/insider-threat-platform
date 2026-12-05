@@ -20,12 +20,12 @@
 
 /* ── Threat Pulse Section ─────────────────────────────────────── */
 .threat-pulse-card {
-  background: #FFFFFF;
-  border: 1px solid var(--border-color);
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF7F7 100%);
+  border: 1px solid #FECACA;
   border-left: 4px solid var(--critical);
   border-radius: var(--radius-md);
   padding: 20px 24px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;

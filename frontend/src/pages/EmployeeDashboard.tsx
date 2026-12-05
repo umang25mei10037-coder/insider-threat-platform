@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
+import { PageTransition } from '../components/ui/EnterpriseUI';
 import './EmployeeDashboard.css';
 
 interface ActivityItem {
@@ -74,7 +75,7 @@ export default function EmployeeDashboardPage() {
   };
 
   return (
-    <div className="emp-dash-root">
+    <PageTransition className="emp-dash-root">
       {/* Top Welcome Banner */}
       <section className="emp-welcome-banner">
         <div className="emp-welcome-text">
@@ -256,6 +257,6 @@ export default function EmployeeDashboardPage() {
           </div>
         </aside>
       </div>
-    </div>
+    </PageTransition>
   );
 }

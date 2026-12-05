@@ -1,7 +1,9 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Filter, Search, Radio, Eye, CheckCircle2 } from 'lucide-react';
 import api from '../api/client';
+import { PageTransition, LoadingSkeleton, ErrorState, EmptyState } from '../components/ui/EnterpriseUI';
+import { getDisplayName, resolveUsernameFromId, type DirectoryUser } from '../utils/userDirectory';
 import './Activity.css';
 
 interface ActivityItem {
@@ -25,51 +27,66 @@ const EVENT_TYPES = [
 
 export default function ActivityPage() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  useEffect(() => {
-    api.get('/activity/')
-      .then((r) => setActivities(r.data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  const loadActivities = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [actRes, uRes] = await Promise.all([
+        api.get('/activity/'),
+        api.get('/users/').catch(() => ({ data: [] })),
+      ]);
+      setActivities(Array.isArray(actRes.data) ? actRes.data : []);
+      if (Array.isArray(uRes.data)) setUsers(uRes.data);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Failed to load activity monitoring log.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const getUserCode = (userId: number, details?: string | null) => {
-    if (userId === 3 || details?.includes('U102')) return 'U102';
-    if (userId === 4) return 'U103';
-    if (userId === 5) return 'U104';
-    if (userId === 6) return 'U105';
-    return `U${100 + userId}`;
-  };
+  useEffect(() => {
+    loadActivities();
+  }, [loadActivities]);
 
   const isLivePortalEvent = (details?: string | null) => {
     if (!details) return false;
+    const d = details.toLowerCase();
     return (
-      details.toLowerCase().includes('download') ||
-      details.toLowerCase().includes('viewed') ||
-      details.toLowerCase().includes('session') ||
-      details.toLowerCase().includes('live') ||
-      details.toLowerCase().includes('zenith')
+      d.includes('download') ||
+      d.includes('viewed') ||
+      d.includes('session') ||
+      d.includes('live') ||
+      d.includes('zenith')
     );
   };
 
   const filtered = useMemo(() => {
     return activities.filter((act) => {
-      const matchCat = categoryFilter === 'all' || act.event_type.toLowerCase() === categoryFilter.toLowerCase();
-      const userCode = getUserCode(act.user_id, act.details).toLowerCase();
+      const matchCat =
+        categoryFilter === 'all' ||
+        act.event_type.toLowerCase().includes(categoryFilter.toLowerCase());
+      const userCode = resolveUsernameFromId(act.user_id, users, act.details);
       const desc = (act.details || '').toLowerCase();
       const q = searchQuery.toLowerCase().trim();
-      const matchSearch = !q || userCode.includes(q) || desc.includes(q) || act.event_type.toLowerCase().includes(q);
+      const matchSearch =
+        !q ||
+        userCode.toLowerCase().includes(q) ||
+        getDisplayName(userCode).toLowerCase().includes(q) ||
+        desc.includes(q) ||
+        act.event_type.toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
-  }, [activities, categoryFilter, searchQuery]);
+  }, [activities, users, categoryFilter, searchQuery]);
 
   const formatTimestamp = (iso: string) => {
     try {
-      const d = new Date(iso);
-      return d.toLocaleTimeString([], {
+      return new Date(iso).toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -81,8 +98,7 @@ export default function ActivityPage() {
 
   const formatFullDate = (iso: string) => {
     try {
-      const d = new Date(iso);
-      return d.toLocaleDateString([], {
+      return new Date(iso).toLocaleDateString([], {
         month: 'short',
         day: 'numeric',
       });
@@ -91,19 +107,23 @@ export default function ActivityPage() {
     }
   };
 
-  return (
-    <div className="activity-root">
-      {/* ── Breadcrumb & Page Header ────────────────────────────────── */}
-      <div className="breadcrumb">
-        <Link to="/dashboard">Sentinel</Link>
-        <span className="breadcrumb-separator">/</span>
-        <span className="breadcrumb-current">Activity Audit Log</span>
-      </div>
+  if (loading) {
+    return <LoadingSkeleton rows={6} />;
+  }
 
+  if (error) {
+    return <ErrorState message={error} onRetry={loadActivities} />;
+  }
+
+  return (
+    <PageTransition className="activity-root">
+      {/* ── Page Header ─────────────────────────────────────────────── */}
       <header className="page-header">
         <div className="page-header-text">
-          <h1>Activity Audit Log</h1>
-          <p>Continuous telemetry capturing employee logins, file accesses, hardware events, and risk escalations.</p>
+          <h1>Activity Monitoring</h1>
+          <p>
+            Continuous telemetry capturing employee logins, file accesses, hardware events, and risk escalations.
+          </p>
         </div>
         <div className="activity-live-badge">
           <span className="live-pulse-dot" />
@@ -119,7 +139,7 @@ export default function ActivityPage() {
           <input
             type="text"
             className="activity-search-input"
-            placeholder="Search activity by employee ID, resource name, or details..."
+            placeholder="Search activity by employee ID, name, resource, or details..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -143,29 +163,22 @@ export default function ActivityPage() {
         </div>
       </div>
 
-      {/* ── Activity Table ─────────────────────────────────────────── */}
+      {/* ── Activity Table ──────────────────────────────────────────── */}
       <div className="data-table-container">
-        {loading ? (
-          <div style={{ padding: '24px 16px' }}>
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="skeleton" style={{ height: 48, margin: '8px 0' }} />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-state-icon">
-              <CheckCircle2 size={24} style={{ color: 'var(--success)' }} />
-            </div>
-            <h3>No Telemetry Events Recorded</h3>
-            <p>No activity logs matched your active category filter or search terms.</p>
-          </div>
+        {filtered.length === 0 ? (
+          <EmptyState
+            icon={CheckCircle2}
+            tone="success"
+            title="No Telemetry Events Recorded"
+            description="No activity logs matched your active category filter or search terms."
+          />
         ) : (
           <table className="data-table">
             <thead>
               <tr>
                 <th style={{ width: '130px' }}>Timestamp</th>
-                <th style={{ width: '110px' }}>Employee</th>
-                <th style={{ width: '140px' }}>Event Category</th>
+                <th style={{ width: '140px' }}>Employee</th>
+                <th style={{ width: '145px' }}>Event Category</th>
                 <th>Activity Description / Resource</th>
                 <th style={{ width: '100px' }}>Risk Score</th>
                 <th style={{ width: '120px' }}>Source</th>
@@ -174,7 +187,7 @@ export default function ActivityPage() {
             </thead>
             <tbody>
               {filtered.map((act) => {
-                const userCode = getUserCode(act.user_id, act.details);
+                const userCode = resolveUsernameFromId(act.user_id, users, act.details);
                 const isLive = isLivePortalEvent(act.details);
                 const isCriticalRisk = act.risk_score >= 80;
                 const isMediumRisk = act.risk_score >= 40 && act.risk_score < 80;
@@ -194,14 +207,16 @@ export default function ActivityPage() {
                       </Link>
                     </td>
                     <td>
-                      <span className={`badge ${
-                        act.event_type.includes('sensitive') || act.event_type.includes('usb')
-                          ? 'badge-warning'
-                          : act.event_type.includes('alert')
-                          ? 'badge-critical'
-                          : 'badge-info'
-                      }`}>
-                        {act.event_type.replace('_', ' ')}
+                      <span
+                        className={`badge ${
+                          act.event_type.includes('sensitive') || act.event_type.includes('usb')
+                            ? 'badge-medium'
+                            : act.event_type.includes('alert')
+                            ? 'badge-critical'
+                            : 'badge-info'
+                        }`}
+                      >
+                        {act.event_type.replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td>
@@ -257,6 +272,6 @@ export default function ActivityPage() {
           </table>
         )}
       </div>
-    </div>
+    </PageTransition>
   );
 }

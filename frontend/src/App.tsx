@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { TelemetryProvider } from './contexts/TelemetryContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 
 // SOC Components & Pages
 import Sidebar from './components/Sidebar';
@@ -48,28 +49,45 @@ function EmployeeRoute({ children }: { children: React.ReactNode }) {
 
 // Map path to page title for SOC header
 const SOC_TITLES: Record<string, string> = {
-  '/dashboard': 'Dashboard',
-  '/users': 'User Management',
-  '/alerts': 'Alert Center',
-  '/activity': 'Activity Log',
-  '/detection': 'Detection Engine',
+  '/dashboard': 'Overview',
+  '/users': 'Employees',
+  '/detection': 'Behaviour Analytics',
+  '/reports': 'Risk Assessment',
+  '/alerts': 'Security Alerts',
+  '/activity': 'Activity Monitoring',
   '/simulation': 'Threat Simulation',
-  '/reports': 'Reports',
-  '/about': 'About',
+  '/about': 'Settings & System',
   '/portal': 'Employee Demonstration Portal',
 };
 
 function SOCLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem('sentinel_sidebar_collapsed') === 'true';
+  });
   const location = useLocation();
   const title =
     SOC_TITLES[location.pathname] ||
+    (location.pathname.startsWith('/users/') ? 'Employee Profile' : undefined) ||
     Object.entries(SOC_TITLES).find(([k]) => location.pathname.startsWith(k))?.[1] ||
     'Sentinel UBA';
 
+  const toggleCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('sentinel_sidebar_collapsed', String(next));
+      return next;
+    });
+  };
+
   return (
-    <div className="app-layout">
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <div className={`app-layout ${sidebarCollapsed ? 'app-layout--collapsed' : ''}`}>
+      <Sidebar
+        isOpen={sidebarOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleCollapse}
+        onClose={() => setSidebarOpen(false)}
+      />
       <div className="app-main">
         <Header onMenuClick={() => setSidebarOpen(true)} title={title} />
         <main className="app-content">
@@ -102,8 +120,9 @@ function RootRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <TelemetryProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <TelemetryProvider>
           <Routes>
             {/* 1. Authentication Routes */}
             <Route path="/login" element={<LoginPage />} />
@@ -139,8 +158,9 @@ export default function App() {
             {/* 4. Root fallback */}
             <Route path="/" element={<RootRedirect />} />
           </Routes>
-        </TelemetryProvider>
-      </AuthProvider>
+          </TelemetryProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

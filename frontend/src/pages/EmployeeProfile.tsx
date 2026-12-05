@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { User, Mail, Building, Briefcase, ShieldCheck, Clock, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
+import { PageTransition } from '../components/ui/EnterpriseUI';
 import './EmployeeProfile.css';
 
 interface ProfileData {
@@ -70,7 +71,7 @@ export default function EmployeeProfilePage() {
   };
 
   return (
-    <div className="emp-prof-root">
+    <PageTransition className="emp-prof-root">
       {/* Page Header */}
       <div className="emp-page-header">
         <div>
@@ -189,6 +190,6 @@ export default function EmployeeProfilePage() {
           </div>
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

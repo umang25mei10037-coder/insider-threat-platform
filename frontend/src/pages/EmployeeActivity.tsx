@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Clock, Filter, FileText, Compass, LogIn, LogOut, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
+import { PageTransition } from '../components/ui/EnterpriseUI';
 import './EmployeeActivity.css';
 
 interface ActivityRecord {
@@ -99,7 +100,7 @@ export default function EmployeeActivityPage() {
   });
 
   return (
-    <div className="emp-act-root">
+    <PageTransition className="emp-act-root">
       {/* Page Header */}
       <div className="emp-page-header">
         <div>
@@ -199,6 +200,6 @@ export default function EmployeeActivityPage() {
           </table>
         )}
       </div>
-    </div>
+    </PageTransition>
   );
 }

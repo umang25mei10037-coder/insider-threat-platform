@@ -180,8 +180,66 @@
   color: #B91C1C;
 }
 
-@media (max-width: 900px) {
+.emp-mobile-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid #E2E8F0;
+  color: #475569;
+  background: #FFFFFF;
+}
+
+.emp-mobile-menu {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+  box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.08);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 49;
+}
+
+.emp-mobile-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.emp-mobile-link.active {
+  background: #EFF6FF;
+  color: #2563EB;
+  font-weight: 600;
+}
+
+@media (max-width: 1024px) {
   .emp-monitoring-status {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .emp-navbar-links,
+  .emp-user-badge {
+    display: none;
+  }
+  .emp-mobile-toggle {
+    display: flex;
+  }
+  .emp-logout-btn span {
     display: none;
   }
 }

@@ -12,6 +12,7 @@ import {
   Layers
 } from 'lucide-react';
 import api from '../api/client';
+import { PageTransition } from '../components/ui/EnterpriseUI';
 import './EmployeeResources.css';
 
 interface ResourceItem {
@@ -87,7 +88,7 @@ export default function EmployeeResourcesPage() {
   };
 
   return (
-    <div className="emp-res-root">
+    <PageTransition className="emp-res-root">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="emp-toast">
@@ -145,6 +146,6 @@ export default function EmployeeResourcesPage() {
           ))}
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

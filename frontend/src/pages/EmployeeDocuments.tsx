@@ -12,6 +12,7 @@ import {
   FileCheck
 } from 'lucide-react';
 import api from '../api/client';
+import { PageTransition } from '../components/ui/EnterpriseUI';
 import './EmployeeDocuments.css';
 
 interface DocItem {
@@ -118,7 +119,7 @@ export default function EmployeeDocumentsPage() {
   });
 
   return (
-    <div className="emp-docs-root">
+    <PageTransition className="emp-docs-root">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="emp-toast">
@@ -318,6 +319,6 @@ export default function EmployeeDocumentsPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

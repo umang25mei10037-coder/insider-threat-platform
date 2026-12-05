@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Play, RotateCcw, ChevronRight, ChevronLeft, CheckCircle2, AlertTriangle, Eye, ArrowRight } from 'lucide-react';
 import api from '../api/client';
+import { PageTransition, ConfirmDialog } from '../components/ui/EnterpriseUI';
+import { getDisplayName } from '../utils/userDirectory';
 import './Simulation.css';
 
 interface SimEvent {
@@ -86,6 +88,7 @@ export default function SimulationPage() {
     started_at: null,
   });
   const [loading, setLoading] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // Sync initial status
   useEffect(() => {
@@ -167,23 +170,18 @@ export default function SimulationPage() {
   const riskStatus = getRiskStatus(state.risk_score);
 
   return (
-    <div className="sim-root">
-      {/* ── Breadcrumb & Page Header ────────────────────────────────── */}
-      <div className="breadcrumb">
-        <Link to="/dashboard">Sentinel</Link>
-        <span className="breadcrumb-separator">/</span>
-        <span className="breadcrumb-current">Threat Simulation</span>
-      </div>
-
+    <PageTransition className="sim-root">
+      {/* ── Page Header ─────────────────────────────────────────────── */}
       <header className="page-header">
         <div className="page-header-text">
           <h1>Threat Simulation</h1>
           <p>Run a controlled insider-threat scenario to demonstrate how Sentinel detects escalating risk.</p>
         </div>
         <div className="sim-header-actions">
+          <span className="badge badge-medium">DEMONSTRATION SCENARIO</span>
           <Link to="/users/U102" className="btn btn-secondary btn-sm">
             <Eye size={13} />
-            <span>Investigate Target U102</span>
+            <span>Investigate Target {state.target_user}</span>
           </Link>
         </div>
       </header>
@@ -208,9 +206,9 @@ export default function SimulationPage() {
             <span className="sim-label">Target Employee</span>
             <div className="sim-target-user">
               <strong className="text-mono">{state.target_user}</strong>
-              <span className="sim-target-name">Elena Rostova</span>
+              <span className="sim-target-name">{getDisplayName(state.target_user)}</span>
             </div>
-            <span className="sim-subtext">Senior Systems Architect • Engineering</span>
+            <span className="sim-subtext">Senior Analyst • Data &amp; Analytics</span>
           </div>
 
           <div className="sim-metric-group sim-risk-metric">
@@ -284,7 +282,7 @@ export default function SimulationPage() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={reset}
+              onClick={() => setConfirmReset(true)}
               disabled={loading || currentStep === 0}
             >
               <RotateCcw size={14} />
@@ -416,6 +414,19 @@ export default function SimulationPage() {
           )}
         </div>
       </div>
-    </div>
+      <ConfirmDialog
+        open={confirmReset}
+        title="Reset Threat Simulation"
+        description="Reset the 6-stage insider threat simulation back to Stage 0 baseline?"
+        confirmLabel="Reset Simulation"
+        tone="danger"
+        loading={loading}
+        onConfirm={async () => {
+          await reset();
+          setConfirmReset(false);
+        }}
+        onCancel={() => setConfirmReset(false)}
+      />
+    </PageTransition>
   );
 }

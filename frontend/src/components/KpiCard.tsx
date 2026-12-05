@@ -59,7 +59,7 @@ export default function KpiCard({ title, value, icon: Icon, trend, color = 'blue
   const c = colorMap[color] || colorMap.blue;
 
   return (
-    <div className="kpi-card">
+    <div className="kpi-card" style={{ borderTopColor: c.icon }}>
       <div className="kpi-card__top">
         <span className="kpi-card__label">{title}</span>
         <div

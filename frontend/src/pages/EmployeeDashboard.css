@@ -7,15 +7,16 @@
 
 /* Welcome Banner */
 .emp-welcome-banner {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
+  background: var(--theme-gradient);
+  border: 1px solid var(--primary-hover);
+  border-radius: 14px;
   padding: 28px 32px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.2);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 32px;
+  color: #FFFFFF;
 }
 
 .emp-welcome-text {
@@ -26,9 +27,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #EFF6FF;
-  color: #2563EB;
-  border: 1px solid #DBEAFE;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   padding: 4px 10px;
   border-radius: 20px;
   font-size: 0.75rem;
@@ -39,14 +40,14 @@
 .emp-welcome-title {
   font-size: 1.625rem;
   font-weight: 700;
-  color: #0F172A;
+  color: #FFFFFF;
   margin: 0 0 8px 0;
   letter-spacing: -0.02em;
 }
 
 .emp-welcome-subtitle {
   font-size: 0.925rem;
-  color: #475569;
+  color: rgba(255, 255, 255, 0.88);
   margin: 0;
   line-height: 1.5;
   max-width: 680px;
@@ -54,16 +55,16 @@
 
 .emp-welcome-meta {
   display: flex;
-  gap: 16px;
+  gap: 14px;
   padding-left: 24px;
-  border-left: 1px solid #E2E8F0;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .emp-meta-item {
   display: flex;
   flex-direction: column;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   padding: 10px 14px;
   border-radius: 8px;
   min-width: 110px;
@@ -71,7 +72,7 @@
 
 .emp-meta-label {
   font-size: 0.7rem;
-  color: #64748B;
+  color: rgba(255, 255, 255, 0.75);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -79,7 +80,7 @@
 
 .emp-meta-val {
   font-size: 0.95rem;
-  color: #0F172A;
+  color: #FFFFFF;
   font-weight: 700;
   margin-top: 2px;
 }
