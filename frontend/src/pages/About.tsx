@@ -1,4 +1,4 @@
-import { Shield, Brain, Lock, Zap, Database, Code, CheckCircle2, Server, Radio, RefreshCw, Palette, Check } from 'lucide-react';
+import { Shield, Brain, Lock, Zap, Database, Code, Server, Radio, RefreshCw, Palette, Check } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTelemetry } from '../contexts/TelemetryContext';
@@ -191,15 +191,9 @@ export default function AboutPage() {
       {/* ── Project Team ────────────────────────────────────────────── */}
       <MotionCard delay={0.16}>
         <div className="card-header">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-            <div>
-              <h2 className="card-title">Research &amp; Engineering Team</h2>
-              <p className="card-subtitle">VIT Bhopal University • Cybersecurity Engineering Capstone Project</p>
-            </div>
-            <span className="badge badge-info" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <CheckCircle2 size={12} />
-              <span>Capstone Final Project</span>
-            </span>
+          <div>
+            <h2 className="card-title">Research &amp; Engineering Team</h2>
+            <p className="card-subtitle">Sentinel UBA Security Engineering Contributors</p>
           </div>
         </div>
 
